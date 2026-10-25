@@ -1,0 +1,25 @@
+# Dependencies (Library npm)
+/node_modules
+/.pnp
+.pnp.js
+
+# Next.js Build Output (Hasil kompilasi lokal)
+/.next/
+/out/
+/build
+
+# Environment Variables (Kunci Rahasia & Supabase URL - SANGAT CRITICAL)
+.env*.local
+.env
+.env.production
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# System Files
+.DS_Store
+Thumbs.db
+
+*.tsbuildinfo
