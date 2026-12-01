@@ -29,7 +29,7 @@ def main():
         "temperature_sht": 32.4,
         "humidity_sht": 58.6,
         "temperature_ds18b20": 48.5,
-        "weight_g": 475.0,
+        "weight_g": 95.0,
         "moisture": 38.0,
         "moisture_adc": 2050,
         "heater_status": True,

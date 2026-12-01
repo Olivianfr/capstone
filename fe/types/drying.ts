@@ -16,3 +16,26 @@ export type DryingLog = {
     progress?: number;            // Progress pengeringan menuju target (%)
     estimasi_menit?: number;      // Estimasi sisa waktu pengeringan (menit)
 };
+
+export type BatchStatus = 'running' | 'success' | 'incomplete' | 'failed';
+
+export type DryingBatch = {
+    id: number;
+    batch_code: string | null;
+    started_at: string;
+    ended_at: string | null;
+    duration_minutes: number;
+    initial_weight: number;
+    final_weight: number;
+    weight_loss: number;
+    initial_moisture: number;
+    final_moisture: number;
+    avg_temperature: number;
+    max_temperature: number;
+    avg_humidity: number;
+    ssr_on_minutes: number;
+    target_moisture: number;
+    status: BatchStatus;
+    notes?: string | null;
+    created_at?: string;
+};

@@ -119,8 +119,8 @@ export default function Dashboard() {
   const elapsedHours = Math.floor(elapsedMinutes / 60);
   const elapsedMins = elapsedMinutes % 60;
 
-  // Penyusutan berat dari bobot awal (referensi batch 500g)
-  const initialWeightRef = 500.0;
+  // Penyusutan berat dari bobot awal (default referensi batch 100g, atau dari batch aktif)
+  const [initialWeightRef, setInitialWeightRef] = useState(100.0);
   const weightLoss = Math.max(0, +(initialWeightRef - (data.weight_g || 0)).toFixed(1));
 
   // Koneksi Supabase Realtime
@@ -136,6 +136,18 @@ export default function Dashboard() {
           .order('id', { ascending: false })
           .limit(1)
           .single();
+
+        const { data: activeBatch } = await supabase
+          .from('drying_batches')
+          .select('initial_weight')
+          .eq('status', 'running')
+          .order('id', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (activeBatch?.initial_weight && Number(activeBatch.initial_weight) > 0) {
+          setInitialWeightRef(Number(activeBatch.initial_weight));
+        }
 
         if (latest && !error) {
           setData(latest);
@@ -613,7 +625,11 @@ export default function Dashboard() {
                   <p className="text-[11px] text-[#9b8678]">Status Proses</p>
                   <p className="mt-1 flex items-center gap-1.5 text-[15px] font-semibold text-[#5f8d59]">
                     <CheckCircle2 size={16} />
-                    {moisture <= 8 ? 'Target Tercapai' : 'Sedang Mengeringkan'}
+                    {moisture <= 8
+                      ? 'Target Tercapai'
+                      : data.heater_status || data.blower_status
+                      ? 'Sedang Mengeringkan'
+                      : 'Siaga / Berhenti'}
                   </p>
                 </div>
               </div>

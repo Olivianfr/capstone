@@ -30,10 +30,13 @@ const int   MQTT_PORT     = 8883;                  // Port TLS HiveMQ Cloud
 const char* MQTT_USER     = "capstone_E03";
 const char* MQTT_PASS     = "Capstonenorevisi03";
 const char* MQTT_TOPIC    = "ecoground/sensors";
+const char* MQTT_CONTROL_TOPIC = "ecoground/control";
+const float TARGET_MOISTURE_MAX = 8.0; // Target kadar air akhir 5-8%
 
-// ─── 4. INTERVAL PENGIRIMAN DATA ──────────────────────────────────────────────
+// ─── 4. INTERVAL PENGIRIMAN DATA & STATUS PROSES ──────────────────────────────
 const unsigned long SEND_INTERVAL_MS = 5000; // Kirim data tiap 5 detik
 unsigned long lastSendTime = 0;
+bool isDryingActive = true; // Set false otomatis saat target tercapai atau perintah STOP
 
 WiFiClientSecure espClient;
 PubSubClient client(espClient);
@@ -97,6 +100,7 @@ void reconnectMQTT() {
 
     if (client.connect(clientId.c_str(), MQTT_USER, MQTT_PASS)) {
       Serial.println(" BERHASIL!");
+      client.subscribe(MQTT_CONTROL_TOPIC);
       Serial.print("[MQTT] Siap mengirim data ke topik: ");
       Serial.println(MQTT_TOPIC);
     } else {
@@ -104,6 +108,26 @@ void reconnectMQTT() {
       Serial.print(client.state());
       Serial.println(" -> Mencoba lagi dalam 3 detik...");
       delay(3000);
+    }
+  }
+}
+
+// ─── CALLBACK PERINTAH KONTROL MQTT ───────────────────────────────────────────
+void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  String msg;
+  for (unsigned int i = 0; i < length; i++) {
+    msg += (char)payload[i];
+  }
+  Serial.print("[MQTT CONTROL] Pesan diterima: ");
+  Serial.println(msg);
+
+  if (String(topic) == MQTT_CONTROL_TOPIC) {
+    if (msg.indexOf("STOP") >= 0) {
+      isDryingActive = false;
+      Serial.println("[CONTROL] Proses pengeringan dihentikan (STOP).");
+    } else if (msg.indexOf("START") >= 0) {
+      isDryingActive = true;
+      Serial.println("[CONTROL] Proses pengeringan dimulai kembali (START).");
     }
   }
 }
@@ -120,6 +144,7 @@ void setup() {
   espClient.setInsecure();
 
   client.setServer(MQTT_SERVER, MQTT_PORT);
+  client.setCallback(mqttCallback);
   client.setBufferSize(512); // Buffer aman untuk JSON panjang
   client.setKeepAlive(60);   // Keep-alive 60 detik
 
@@ -147,12 +172,18 @@ void loop() {
     float temp_sht = 31.8;
     float hum_sht = 59.4;
     float temp_ds = 49.2;
-    float weight = 472.5;
+    float weight = 95.0;
     int adc = 2030;
     float moisture = 36.5;
 
-    bool heater = true;
-    bool blower = true;
+    // Auto-stop ketika kadar air sudah mencapai target (<= 8%)
+    if (isDryingActive && moisture > 0 && moisture <= TARGET_MOISTURE_MAX) {
+      isDryingActive = false;
+      Serial.println("[AUTO-STOP] Target kadar air (<= 8%) tercapai. Mematikan aktuator...");
+    }
+
+    bool heater = isDryingActive;
+    bool blower = isDryingActive;
     bool exhaust = false;
 
     // Susun String JSON sesuai tabel drying_logs di Supabase

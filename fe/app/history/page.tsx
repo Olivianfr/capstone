@@ -20,12 +20,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import LogoutButton from '../../components/LogoutButton';
+import { createClient } from '@/lib/supabase/client';
+import type { BatchStatus, DryingBatch } from '../../types/drying';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-type BatchStatus = 'success' | 'failed' | 'incomplete';
 
 type BatchRecord = {
   id: string;
@@ -47,174 +47,36 @@ type BatchRecord = {
   notes?: string;
 };
 
-// ─── Mock batch history data ───────────────────────────────────────────────────
+function formatTimeHHMM(iso: string | null | undefined): string {
+  if (!iso) return 'Berjalan';
+  return new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
 
-const BATCH_HISTORY: BatchRecord[] = [
-  {
-    id: 'B-009',
-    batchNumber: 9,
-    date: '2025-05-14',
-    startTime: '07:10',
-    endTime: '10:38',
-    durationMinutes: 208,
-    initialWeight: 620,
-    finalWeight: 382,
-    weightLoss: 238,
-    initialMoisture: 65.0,
-    finalMoisture: 7.2,
-    avgTemperature: 56.8,
-    maxTemperature: 61.4,
-    avgHumidity: 42.3,
-    ssrOnMinutes: 174,
-    status: 'success',
-  },
-  {
-    id: 'B-008',
-    batchNumber: 8,
-    date: '2025-05-12',
-    startTime: '08:00',
-    endTime: '11:55',
-    durationMinutes: 235,
-    initialWeight: 680,
-    finalWeight: 448,
-    weightLoss: 232,
-    initialMoisture: 67.4,
-    finalMoisture: 6.8,
-    avgTemperature: 55.2,
-    maxTemperature: 60.7,
-    avgHumidity: 44.1,
-    ssrOnMinutes: 196,
-    status: 'success',
-  },
-  {
-    id: 'B-007',
-    batchNumber: 7,
-    date: '2025-05-10',
-    startTime: '09:30',
-    endTime: '12:15',
-    durationMinutes: 165,
-    initialWeight: 590,
-    finalWeight: 421,
-    weightLoss: 169,
-    initialMoisture: 63.2,
-    finalMoisture: 11.5,
-    avgTemperature: 48.6,
-    maxTemperature: 57.1,
-    avgHumidity: 51.7,
-    ssrOnMinutes: 140,
-    status: 'incomplete',
-    notes: 'Proses dihentikan manual — target moisture belum tercapai.',
-  },
-  {
-    id: 'B-006',
-    batchNumber: 6,
-    date: '2025-05-08',
-    startTime: '07:45',
-    endTime: '11:30',
-    durationMinutes: 225,
-    initialWeight: 650,
-    finalWeight: 409,
-    weightLoss: 241,
-    initialMoisture: 66.0,
-    finalMoisture: 7.8,
-    avgTemperature: 57.3,
-    maxTemperature: 62.0,
-    avgHumidity: 41.9,
-    ssrOnMinutes: 188,
-    status: 'success',
-  },
-  {
-    id: 'B-005',
-    batchNumber: 5,
-    date: '2025-05-06',
-    startTime: '10:00',
-    endTime: '13:42',
-    durationMinutes: 222,
-    initialWeight: 700,
-    finalWeight: 455,
-    weightLoss: 245,
-    initialMoisture: 68.1,
-    finalMoisture: 7.5,
-    avgTemperature: 56.1,
-    maxTemperature: 60.8,
-    avgHumidity: 43.5,
-    ssrOnMinutes: 185,
-    status: 'success',
-  },
-  {
-    id: 'B-004',
-    batchNumber: 4,
-    date: '2025-05-04',
-    startTime: '08:15',
-    endTime: '09:58',
-    durationMinutes: 103,
-    initialWeight: 560,
-    finalWeight: 478,
-    weightLoss: 82,
-    initialMoisture: 62.5,
-    finalMoisture: 28.4,
-    avgTemperature: 41.2,
-    maxTemperature: 50.3,
-    avgHumidity: 58.9,
-    ssrOnMinutes: 70,
-    status: 'failed',
-    notes: 'Sensor DS18B20 error — heater mati mendadak di menit ke-103.',
-  },
-  {
-    id: 'B-003',
-    batchNumber: 3,
-    date: '2025-05-01',
-    startTime: '07:00',
-    endTime: '10:48',
-    durationMinutes: 228,
-    initialWeight: 630,
-    finalWeight: 398,
-    weightLoss: 232,
-    initialMoisture: 64.8,
-    finalMoisture: 7.9,
-    avgTemperature: 57.0,
-    maxTemperature: 61.9,
-    avgHumidity: 42.7,
-    ssrOnMinutes: 191,
-    status: 'success',
-  },
-  {
-    id: 'B-002',
-    batchNumber: 2,
-    date: '2025-04-28',
-    startTime: '09:00',
-    endTime: '12:54',
-    durationMinutes: 234,
-    initialWeight: 710,
-    finalWeight: 460,
-    weightLoss: 250,
-    initialMoisture: 67.0,
-    finalMoisture: 7.1,
-    avgTemperature: 56.5,
-    maxTemperature: 61.1,
-    avgHumidity: 43.0,
-    ssrOnMinutes: 193,
-    status: 'success',
-  },
-  {
-    id: 'B-001',
-    batchNumber: 1,
-    date: '2025-04-25',
-    startTime: '08:30',
-    endTime: '12:18',
-    durationMinutes: 228,
-    initialWeight: 600,
-    finalWeight: 382,
-    weightLoss: 218,
-    initialMoisture: 64.0,
-    finalMoisture: 8.0,
-    avgTemperature: 55.8,
-    maxTemperature: 60.5,
-    avgHumidity: 43.8,
-    ssrOnMinutes: 189,
-    status: 'success',
-  },
-];
+function mapDbBatchToRecord(row: DryingBatch): BatchRecord {
+  return {
+    id: row.batch_code || `B-${String(row.id).padStart(3, '0')}`,
+    batchNumber: row.id,
+    date: row.started_at,
+    startTime: formatTimeHHMM(row.started_at),
+    endTime: row.ended_at ? formatTimeHHMM(row.ended_at) : 'Sekarang',
+    durationMinutes: row.duration_minutes ?? 0,
+    initialWeight: Number(row.initial_weight ?? 0),
+    finalWeight: Number(row.final_weight ?? 0),
+    weightLoss: Number(row.weight_loss ?? 0),
+    initialMoisture: Number(row.initial_moisture ?? 0),
+    finalMoisture: Number(row.final_moisture ?? 0),
+    avgTemperature: Number(row.avg_temperature ?? 0),
+    maxTemperature: Number(row.max_temperature ?? 0),
+    avgHumidity: Number(row.avg_humidity ?? 0),
+    ssrOnMinutes: row.ssr_on_minutes ?? 0,
+    status: row.status,
+    notes: row.notes ?? undefined,
+  };
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -233,6 +95,12 @@ function formatDuration(minutes: number) {
 }
 
 function statusBadge(status: BatchStatus) {
+  if (status === 'running')
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e5eef5] px-3 py-1 text-[11px] font-semibold text-[#3c78a8]">
+        <Clock3 size={12} className="animate-spin" /> Berjalan
+      </span>
+    );
   if (status === 'success')
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef6ec] px-3 py-1 text-[11px] font-semibold text-[#5d8c54]">
@@ -262,7 +130,10 @@ function BatchDetailModal({
   onClose: () => void;
 }) {
   const moistureReduction = batch.initialMoisture - batch.finalMoisture;
-  const weightLossPct = ((batch.weightLoss / batch.initialWeight) * 100).toFixed(1);
+  const weightLossPct =
+    batch.initialWeight > 0
+      ? ((batch.weightLoss / batch.initialWeight) * 100).toFixed(1)
+      : '0.0';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#3e291d]/30 p-4 backdrop-blur-sm">
@@ -481,8 +352,52 @@ export default function HistoryPage() {
   const [selectedBatch, setSelectedBatch] = useState<BatchRecord | null>(null);
   const [filterStatus, setFilterStatus] = useState<BatchStatus | 'all'>('all');
   const [sortDesc, setSortDesc] = useState(true);
+  const [batches, setBatches] = useState<BatchRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const filtered = BATCH_HISTORY.filter(
+  useEffect(() => {
+    const supabase = createClient();
+
+    const fetchBatches = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('drying_batches')
+          .select('*')
+          .order('started_at', { ascending: false });
+
+        if (error) {
+          setFetchError(error.message);
+          return;
+        }
+        setBatches((data ?? []).map((row) => mapDbBatchToRecord(row as DryingBatch)));
+        setFetchError(null);
+      } catch (err) {
+        setFetchError(err instanceof Error ? err.message : 'Gagal memuat riwayat batch.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchBatches();
+
+    const channel = supabase
+      .channel('realtime_drying_batches')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'drying_batches' },
+        () => {
+          fetchBatches();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const filtered = batches.filter(
     (b) => filterStatus === 'all' || b.status === filterStatus
   ).sort((a, b) =>
     sortDesc
@@ -490,14 +405,16 @@ export default function HistoryPage() {
       : new Date(a.date).getTime() - new Date(b.date).getTime()
   );
 
-  const totalBatches = BATCH_HISTORY.length;
-  const successCount = BATCH_HISTORY.filter((b) => b.status === 'success').length;
-  const totalWeightLoss = BATCH_HISTORY.reduce((s, b) => s + b.weightLoss, 0);
+  const totalBatches = batches.length;
+  const successBatches = batches.filter((b) => b.status === 'success');
+  const successCount = successBatches.length;
+  const totalWeightLoss = batches.reduce((s, b) => s + b.weightLoss, 0);
   const avgFinalMoisture =
-    BATCH_HISTORY.filter((b) => b.status === 'success').reduce(
-      (s, b) => s + b.finalMoisture,
-      0
-    ) / successCount;
+    successCount > 0
+      ? successBatches.reduce((s, b) => s + b.finalMoisture, 0) / successCount
+      : 0;
+  const successRatePct =
+    totalBatches > 0 ? ((successCount / totalBatches) * 100).toFixed(0) : '0';
 
   return (
     <main className="min-h-screen bg-[#f6f1eb] text-[#593a27]">
@@ -573,20 +490,20 @@ export default function HistoryPage() {
               {
                 label: 'Berhasil',
                 value: `${successCount}`,
-                sub: `${((successCount / totalBatches) * 100).toFixed(0)}% tingkat keberhasilan`,
+                sub: `${successRatePct}% tingkat keberhasilan`,
                 icon: <CheckCircle2 size={20} />,
                 iconClass: 'bg-[#eef6ec] text-[#5d8c54]',
               },
               {
                 label: 'Total Penyusutan',
-                value: `${totalWeightLoss} g`,
+                value: `${totalWeightLoss.toFixed(1)} g`,
                 sub: 'Berat air yang diuapkan',
                 icon: <TrendingDown size={20} />,
                 iconClass: 'bg-[#e5eef5] text-[#4c91c7]',
               },
               {
                 label: 'Rata-rata Kadar Air Akhir',
-                value: `${avgFinalMoisture.toFixed(1)}%`,
+                value: successCount > 0 ? `${avgFinalMoisture.toFixed(1)}%` : '-',
                 sub: 'Dari batch berhasil',
                 icon: <Droplets size={20} />,
                 iconClass: 'bg-[#eee4db] text-[#8b6246]',
@@ -638,6 +555,13 @@ export default function HistoryPage() {
             </button>
           </div>
 
+          {/* Error banner */}
+          {fetchError && (
+            <div className="mb-4 rounded-[16px] border border-[#f5c6cb] bg-[#fdecea] px-5 py-3 text-[13px] text-[#a93226]">
+              Gagal memuat riwayat batch dari Supabase: {fetchError}
+            </div>
+          )}
+
           {/* Batch table */}
           <div className="overflow-hidden rounded-[22px] border border-[#eadfd5] bg-white shadow-[0_8px_30px_rgba(104,72,48,0.05)]">
             {/* ── Desktop table ── */}
@@ -668,13 +592,21 @@ export default function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.length === 0 && (
+                {isLoading ? (
                   <tr>
                     <td colSpan={9} className="px-6 py-12 text-center text-[14px] text-[#9c8474]">
-                      Tidak ada data untuk filter yang dipilih.
+                      Memuat riwayat batch dari database...
                     </td>
                   </tr>
-                )}
+                ) : filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-6 py-12 text-center text-[14px] text-[#9c8474]">
+                      {batches.length === 0
+                        ? 'Belum ada riwayat batch pengeringan. Sesi akan tercatat otomatis saat pengeringan selesai atau dihentikan.'
+                        : 'Tidak ada data untuk filter yang dipilih.'}
+                    </td>
+                  </tr>
+                ) : null}
                 {filtered.map((batch, idx) => (
                   <tr
                     key={batch.id}
